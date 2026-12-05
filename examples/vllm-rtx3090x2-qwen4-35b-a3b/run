@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Instance identity, derived from where this script is installed:
+# /opt/llm-serv/<instance>/run
+INSTANCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+INSTANCE="$(basename -- "${INSTANCE_DIR}")"
+
+# CUDA and virtualenv. The venv is built at its final path (a venv bakes
+# absolute paths into its scripts) and lives next to this run script.
+export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
+export VIRTUAL_ENV="${INSTANCE_DIR}/.venv"
+export PATH="${CUDA_HOME}/bin:${VIRTUAL_ENV}/bin:${PATH}"
+export LD_LIBRARY_PATH="${CUDA_HOME}/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+
+# The Qwen4 renderer, tokenizer and parsers ship in the Rust frontend.
+export VLLM_USE_RUST_FRONTEND="${VLLM_USE_RUST_FRONTEND:-1}"
+
+# Load environment configuration file if present
+ENV_FILE="/etc/llm-serv/${INSTANCE}.env"
+if [[ -f "${ENV_FILE}" ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "${ENV_FILE}"
+  set +a
+fi
+
+# Ensure API key is configured (stays out of ps output)
+if [[ -z "${VLLM_API_KEY:-}" ]]; then
+  echo "Error: VLLM_API_KEY is not set." >&2
+  exit 1
+fi
+
+# Server and model configuration
+VLLM_BIN="${VIRTUAL_ENV}/bin/vllm"
+MODEL_ROOT="${LLM_MODEL_ROOT:-/opt/llm-serv/models}"
+MODEL_PATH="${LLM_MODEL_PATH:-Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE}"
+MODEL_ALIAS="${LLM_MODEL_ALIAS:-qwen4-35b-a3b}"
+
+# Tensor-parallel GPUs; degree derived from the device count
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1}"
+if [[ -n "${LLM_TENSOR_PARALLEL_SIZE:-}" ]]; then
+  TP_SIZE="${LLM_TENSOR_PARALLEL_SIZE}"
+else
+  IFS=, read -r -a TP_DEVICES <<< "${CUDA_VISIBLE_DEVICES}"
+  TP_SIZE="${#TP_DEVICES[@]}"
+fi
+
+# Listen address; both may be overridden from the env file
+HOST="${LLM_SERV_HOST:-0.0.0.0}"
+PORT="${LLM_SERV_PORT:-8000}"
+
+# Context, KV cache, memory. auto/bf16 is the faster cache and leaves a
+# 1.76x pool at 262K; fp8 grows the pool ~1.7x and makes 491,520 possible.
+MAX_MODEL_LEN="${LLM_MAX_MODEL_LEN:-262144}"
+GPU_MEMORY_UTILIZATION="${LLM_GPU_MEMORY_UTILIZATION:-0.94}"
+KV_ARGS=()
+case "${LLM_KV_CACHE_DTYPE:-auto}" in
+  auto|bf16) ;;
+  fp8) KV_ARGS+=(--kv-cache-dtype fp8) ;;
+  *) echo "Error: LLM_KV_CACHE_DTYPE must be auto, bf16 or fp8 (got: ${LLM_KV_CACHE_DTYPE})." >&2; exit 1 ;;
+esac
+
+# Scheduler. max-num-seqs 16 is the tuned default: 32 raises short-request
+# throughput but cuts the KV pool from ~462k to ~291k tokens on this pair.
+MAX_NUM_SEQS="${LLM_MAX_NUM_SEQS:-16}"
+MAX_NUM_BATCHED_TOKENS="${LLM_MAX_NUM_BATCHED_TOKENS:-8192}"
+[[ "${MAX_NUM_SEQS}" =~ ^[1-9][0-9]*$ ]] || { echo "Error: LLM_MAX_NUM_SEQS must be a positive integer." >&2; exit 1; }
+[[ "${MAX_NUM_BATCHED_TOKENS}" =~ ^[1-9][0-9]*$ ]] || { echo "Error: LLM_MAX_NUM_BATCHED_TOKENS must be a positive integer." >&2; exit 1; }
+
+# Async scheduling overlaps host work with the next GPU step. Measured
+# slightly better on this host and safe with the pinned engine; allow
+# LLM_ASYNC_SCHEDULING=false to fall back to the synchronous scheduler.
+ASYNC_ARGS=()
+case "${LLM_ASYNC_SCHEDULING:-true}" in
+  true) ASYNC_ARGS+=(--async-scheduling) ;;
+  false) ;;
+  *) echo "Error: LLM_ASYNC_SCHEDULING must be true or false." >&2; exit 1 ;;
+esac
+
+# NCCL transport. The reference pair has no NVLink bridge and the cards are
+# on different NUMA nodes; P2P must be off. On a bridged pair use nvlink.
+case "${LLM_NCCL_P2P:-off}" in
+  off) export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}" NCCL_CUMEM_ENABLE="${NCCL_CUMEM_ENABLE:-0}" ;;
+  nvlink) export NCCL_P2P_LEVEL="${NCCL_P2P_LEVEL:-NVL}" ;;
+  *) echo "Error: LLM_NCCL_P2P must be off or nvlink (got: ${LLM_NCCL_P2P})." >&2; exit 1 ;;
+esac
+
+# MTP speculative decoding: the in-checkpoint head. Three draft tokens was
+# the best single-stream setting on this host (prose ~165, code ~200 tok/s);
+# 0 disables it.
+MTP_TOKENS="${LLM_MTP_TOKENS:-3}"
+SPEC_ARGS=()
+if [[ "${MTP_TOKENS}" != "0" ]]; then
+  [[ "${MTP_TOKENS}" =~ ^[1-9][0-9]*$ ]] || { echo "Error: LLM_MTP_TOKENS must be a non-negative integer." >&2; exit 1; }
+  SPEC_ARGS+=(--speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${MTP_TOKENS},\"index_share_for_mtp_iteration\":true}")
+fi
+
+# The 20.5GB FP8 n-gram (PLE/Engram) table. disk_offload keeps it in the
+# checkpoint files on NVMe; without the flag vLLM pins it in host RAM instead.
+ENGRAM_ARGS=()
+case "${LLM_ENGRAM_DISK_OFFLOAD:-true}" in
+  true) ENGRAM_ARGS+=(--engram-config.disk_offload true) ;;
+  false) ;;
+  *) echo "Error: LLM_ENGRAM_DISK_OFFLOAD must be true or false." >&2; exit 1 ;;
+esac
+
+# Multimodal limits. Images are enabled; video is off by default because it
+# enlarges the encoder cache and extends the maximum feature size.
+MM_LIMIT="${LLM_LIMIT_MM_PER_PROMPT:-}"
+if [[ -z "${MM_LIMIT}" ]]; then
+  MM_LIMIT='{"image":4,"video":0}'
+fi
+
+# Default chat-template overrides for requests that do not set their own.
+# Qwen4's template accepts xhigh, high, low and off; vLLM's top-level API
+# spells "off" as "none", so both are accepted here as a default template
+# kwarg. off/none is the same as enable_thinking=false.
+TEMPLATE_KWARGS=()
+if [[ -n "${LLM_REASONING_EFFORT:-}" ]]; then
+  case "${LLM_REASONING_EFFORT}" in
+    xhigh|high|low|off|none) ;;
+    *) echo "Error: LLM_REASONING_EFFORT must be one of xhigh, high, low, off, none (got: ${LLM_REASONING_EFFORT})." >&2; exit 1 ;;
+  esac
+  TEMPLATE_KWARGS+=("\"reasoning_effort\": \"${LLM_REASONING_EFFORT}\"")
+fi
+if [[ -n "${LLM_ENABLE_THINKING:-}" ]]; then
+  case "${LLM_ENABLE_THINKING}" in
+    true|false) ;;
+    *) echo "Error: LLM_ENABLE_THINKING must be true or false (got: ${LLM_ENABLE_THINKING})." >&2; exit 1 ;;
+  esac
+  TEMPLATE_KWARGS+=("\"enable_thinking\": ${LLM_ENABLE_THINKING}")
+fi
+if [[ -n "${LLM_REASONING_EFFORT:-}" && -n "${LLM_ENABLE_THINKING:-}" ]]; then
+  if [[ "${LLM_ENABLE_THINKING}" == "false" ]]; then
+    case "${LLM_REASONING_EFFORT}" in
+      xhigh|high|low)
+        echo "Error: enable_thinking=false conflicts with reasoning_effort=${LLM_REASONING_EFFORT}." >&2
+        exit 1
+        ;;
+    esac
+  fi
+  if [[ "${LLM_ENABLE_THINKING}" == "true" ]]; then
+    case "${LLM_REASONING_EFFORT}" in
+      off|none)
+        echo "Error: enable_thinking=true conflicts with reasoning_effort=${LLM_REASONING_EFFORT}." >&2
+        exit 1
+        ;;
+    esac
+  fi
+fi
+EXTRA_ARGS=()
+if (( ${#TEMPLATE_KWARGS[@]} > 0 )); then
+  EXTRA_ARGS+=(--default-chat-template-kwargs "$(IFS=,; printf '{%s}' "${TEMPLATE_KWARGS[*]}")")
+fi
+
+if [[ ! -x "${VLLM_BIN}" ]]; then
+  echo "Error: vLLM is not installed at ${VLLM_BIN}." >&2
+  echo "Build the runtime virtualenv at ${VIRTUAL_ENV} first; see README.md." >&2
+  exit 1
+fi
+if [[ ! -f "${MODEL_ROOT}/${MODEL_PATH}/model.safetensors.index.json" ]]; then
+  echo "Error: model not found in ${MODEL_ROOT}/${MODEL_PATH}" >&2
+  exit 1
+fi
+
+exec "${VLLM_BIN}" serve "${MODEL_ROOT}/${MODEL_PATH}" \
+  --served-model-name "${MODEL_ALIAS}" \
+  --trust-remote-code \
+  --tensor-parallel-size "${TP_SIZE}" \
+  --disable-custom-all-reduce \
+  "${ENGRAM_ARGS[@]}" \
+  --max-model-len "${MAX_MODEL_LEN}" \
+  --gpu-memory-utilization "${GPU_MEMORY_UTILIZATION}" \
+  --max-num-seqs "${MAX_NUM_SEQS}" \
+  --max-num-batched-tokens "${MAX_NUM_BATCHED_TOKENS}" \
+  "${ASYNC_ARGS[@]}" \
+  --limit-mm-per-prompt "${MM_LIMIT}" \
+  --enable-auto-tool-choice \
+  --tool-call-parser qwen4 \
+  --reasoning-parser qwen4 \
+  "${SPEC_ARGS[@]}" \
+  "${KV_ARGS[@]}" \
+  "${EXTRA_ARGS[@]}" \
+  --host "${HOST}" \
+  --port "${PORT}"

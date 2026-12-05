@@ -14,7 +14,7 @@ Commands that change the system are shown with `sudo`; everything else runs as y
 | NVIDIA driver, GPUs visible | `nvidia-smi` |
 | git | `git --version` |
 
-Every example builds its engine from source — llama.cpp and the two vLLM examples compile native code, and SGLang builds a runtime — so they need the CUDA toolkit and compilers on the host itself, or on a machine with the same CUDA version, from which only the build output is copied over. Which version, and which extra tools, depends on the example; see the table in [step 4](#4-pick-an-example).
+Most examples build their engine from source — llama.cpp and the vLLM source builds compile native code, and SGLang builds a runtime — so they need the CUDA toolkit and compilers on the host itself, or on a machine with the same CUDA version, from which only the build output is copied over. Some examples install a prebuilt vLLM wheel (one from PyPI, one from the nightly index); those need only the runtime dependencies their README lists. Which version, and which extra tools, depends on the example; see the table in [step 4](#4-pick-an-example).
 
 `uv` is not assumed to be present. Install it for your own account — every example uses it to fetch models, and some to build the engine:
 
@@ -107,7 +107,8 @@ The engines differ enough that each procedure lives with its example:
 - [SGLang — Building the engine](../examples/sglang-v100x2-qwen3.8-27b/README.md#building-the-engine)
 - [vLLM ×8 (0731) — Building the engine](../examples/vllm-l40sx8-deepseek-v4-flash-0731/README.md#building-the-engine) and [Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4-flash-0731/README.md#runtime-virtualenv)
 - [vLLM ×8 Vision — Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp/README.md#runtime-virtualenv)
-- [vLLM H100 ×1 — Installing the engine](../examples/vllm-h100x1-qwen3.8-27b/README.md#install-the-engine-stock-wheel)
+- [vLLM (stock wheel) — Installing the engine](../examples/vllm-h100x1-qwen3.8-27b/README.md#install-the-engine-stock-wheel)
+- [vLLM (nightly wheel) — Runtime and model](../examples/vllm-rtx3090x2-qwen4-35b-a3b/README.md#install)
 
 Two rules apply to both, and account for most of the failures at this step:
 
