@@ -16,7 +16,7 @@ if [[ -f "${ENV_FILE}" ]]; then
 fi
 
 # sFNX checkout: config paths are relative to it, so run from there.
-FNX_HOME="${SFNX_HOME:-/opt/llm-serv/sfnx/engine}"
+FNX_HOME="${SFNX_HOME:-${INSTANCE_DIR}/engine}"
 if [[ ! -x "${FNX_HOME}/.venv/bin/python" ]]; then
   echo "Error: ${FNX_HOME}/.venv/bin/python not found — build sFNX first (see the example README)." >&2
   exit 1
@@ -45,9 +45,13 @@ PORT="${LLM_SERV_PORT:-8000}"
 # setting MODEL_NAME in the env file; default: qwen3.8-flash-next.
 MODEL_NAME="${MODEL_NAME:-qwen3.8-flash-next}"
 
+# Wait for the engine's READY line as long as the load takes (0 = forever).
+export STRATA_ENGINE_READY_S="${STRATA_ENGINE_READY_S:-0}"
+
 # Foreground server (the front end is Strata's serve, MIT, forked as `front`):
-# systemd-friendly, drains on SIGTERM. Config holds the model and engine flags.
-CONFIG="${SFNX_CONFIG:-${FNX_HOME}/serve/sfnx.json}"
+# systemd-friendly, drains on SIGTERM. This example's engine config is
+# serve/sfnx-fnx.json.
+CONFIG="${SFNX_CONFIG:-${FNX_HOME}/serve/sfnx-fnx.json}"
 # The front reads model_name from the config only, so merge MODEL_NAME into a
 # per-instance copy at start; the engine's own config stays untouched.
 MERGED_CFG="${MERGED_CFG:-${HOME}/llm-serv-${INSTANCE}-sfnx.json}"
