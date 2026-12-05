@@ -33,7 +33,7 @@ fi
 VLLM_BIN="${VIRTUAL_ENV}/bin/vllm"
 MODEL_DIR="/opt/llm-serv/models"
 MODEL_PATH="nicosuter/Qwen3.8-27B-AWQ"
-MODEL_ALIAS="qwen3.8-27b-awq"
+MODEL_ALIAS="qwen3.8-27b"
 
 # Tensor-parallel GPUs; degree derived from the device count
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1}"
