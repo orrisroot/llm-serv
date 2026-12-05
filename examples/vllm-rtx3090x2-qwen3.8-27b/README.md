@@ -1,12 +1,12 @@
-# vllm-backport / RTX 3090 Ti ×2 / Qwen3.8 27B AWQ (nicosuter)
+# vllm-backport / RTX 3090 ×2 / Qwen3.8 27B AWQ (nicosuter)
 
-Serves **`nicosuter/Qwen3.8-27B-AWQ`** through [wtdcode/vllm-backport](https://github.com/wtdcode/vllm-backport) with 2-way tensor parallelism (one rank per RTX 3090 Ti). This is the recommended model for this hardware: it is an AWQ **W4A16** quant with the GatedDeltaNet input projections kept at **INT8**, so it preserves near-FP8 accuracy (see [Accuracy notes](#accuracy-notes)) while running Ampere's fast Marlin W4A16 kernel — the best measured balance of speed, concurrency, and quality on this host.
+Serves **`nicosuter/Qwen3.8-27B-AWQ`** through [wtdcode/vllm-backport](https://github.com/wtdcode/vllm-backport) with 2-way tensor parallelism (one rank per RTX 3090). This is the recommended model for this hardware: it is an AWQ **W4A16** quant with the GatedDeltaNet input projections kept at **INT8**, so it preserves near-FP8 accuracy (see [Accuracy notes](#accuracy-notes)) while running Ampere's fast Marlin W4A16 kernel — the best measured balance of speed, concurrency, and quality on this host.
 
 ## Target environment
 
 | Item | Value |
 | --- | --- |
-| GPU | NVIDIA GeForce RTX 3090 Ti ×2 (Ampere / sm_86, 24 GiB each) |
+| GPU | NVIDIA GeForce RTX 3090 ×2 (Ampere / sm_86, 24 GiB each) |
 | CUDA | 13.x (`/usr/local/cuda` toolkit symlink; Ampere is fully supported) |
 | Engine | **vllm-backport** (vLLM fork focused on A6000 / 3090 / A100), pinned revision |
 | Runtime | venv at `<instance>/.venv`, built from source with `uv` |
@@ -116,7 +116,7 @@ The server should log `Using MarlinLinearKernel for CompressedTensorsWNA16` at s
 Install this example's files into place:
 
 ```sh
-cd examples/vllm-rtx3090tix2-qwen3.8-27b
+cd examples/vllm-rtx3090x2-qwen3.8-27b
 
 sudo install -o root -g llm-serv -m 0750 run         /opt/llm-serv/vllmawq/run
 sudo install -o root -g llm-serv -m 0640 env.example /etc/llm-serv/vllmawq.env

@@ -42,7 +42,7 @@ examples/                               ← Reference configurations, meant to b
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
     env.example                           Environment file template
-  vllm-rtx3090tix2-qwen3.8-27b/
+  vllm-rtx3090x2-qwen3.8-27b/
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
     env.example                           Environment file template
@@ -242,6 +242,6 @@ The journal only records service start/stop events; inference server output is n
 | [`examples/sglang-v100x2-qwen3.8-27b`](examples/sglang-v100x2-qwen3.8-27b) | SGLang (`sglang-V100` fork) | V100 32GB ×2 / CUDA 12.8 | Qwen3.8 27B (FP8) |
 | [`examples/strata-v100x3-qwen3.8-flash-next`](examples/strata-v100x3-qwen3.8-flash-next) | Strata (CUDA 12 engine, layer split) | V100 32GB ×3 / driver 580 | Qwen3.8-Flash-Next (IQ3_S MoE) |
 | [`examples/sfnx-v100x3-qwen3.8-flash-next`](examples/sfnx-v100x3-qwen3.8-flash-next) | sFNX (every-layer split) | V100 32GB ×3 / CUDA 12.9 | Qwen3.8-Flash-Next (UD-Q4_K_XL) |
-| [`examples/vllm-rtx3090tix2-qwen3.8-27b`](examples/vllm-rtx3090tix2-qwen3.8-27b) | vLLM (`vllm-backport` fork) | RTX 3090 Ti ×2 (Ampere) / CUDA 13.x | Qwen3.8 27B (AWQ W4A16, Marlin W4A16) |
+| [`examples/vllm-rtx3090x2-qwen3.8-27b`](examples/vllm-rtx3090x2-qwen3.8-27b) | vLLM (`vllm-backport` fork) | RTX 3090 ×2 (Ampere) / CUDA 13.x | Qwen3.8 27B (AWQ W4A16, Marlin W4A16) |
 | [`examples/vllm-rtx3090x2-qwen4-35b-a3b`](examples/vllm-rtx3090x2-qwen4-35b-a3b) | vLLM (pinned nightly wheel) | RTX 3090 ×2 (Ampere sm_86) / CUDA 13.3 | Qwen4 35B A3B (W4A16 INT4 experts + FP8 PLE, disk offload) |
 | [`examples/vllm-h100x1-qwen3.8-27b`](examples/vllm-h100x1-qwen3.8-27b) | vLLM (stock pip wheel) | H100 80GB ×1 (Hopper sm_90) / CUDA 13.4 | Qwen3.8 27B (FP8) |
