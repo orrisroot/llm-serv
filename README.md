@@ -50,6 +50,10 @@ examples/                               ← Reference configurations, meant to b
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
     env.example                           Environment file template
+  speaches-rtx3090-whisper-large-v3-turbo/
+    README.md                             Assumptions, benchmarks, and rationale
+    run                                   Launch script
+    env.example                           Environment file template
   vllm-h100x1-qwen3.8-27b/
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
@@ -244,4 +248,5 @@ The journal only records service start/stop events; inference server output is n
 | [`examples/sfnx-v100x3-qwen3.8-flash-next`](examples/sfnx-v100x3-qwen3.8-flash-next) | sFNX (every-layer split) | V100 32GB ×3 / CUDA 12.9 | Qwen3.8-Flash-Next (UD-Q4_K_XL) |
 | [`examples/vllm-rtx3090x2-qwen3.8-27b`](examples/vllm-rtx3090x2-qwen3.8-27b) | vLLM (`vllm-backport` fork) | RTX 3090 ×2 (Ampere) / CUDA 13.x | Qwen3.8 27B (AWQ W4A16, Marlin W4A16) |
 | [`examples/vllm-rtx3090x2-qwen4-35b-a3b`](examples/vllm-rtx3090x2-qwen4-35b-a3b) | vLLM (pinned nightly wheel) | RTX 3090 ×2 (Ampere sm_86) / CUDA 13.3 | Qwen4 35B A3B (W4A16 INT4 experts + FP8 PLE, disk offload) |
+| [`examples/speaches-rtx3090-whisper-large-v3-turbo`](examples/speaches-rtx3090-whisper-large-v3-turbo) | Speaches (faster-whisper / CTranslate2) | RTX 3090 24GB ×1 (Ampere sm_86) / CUDA 12 runtime | Whisper large-v3-turbo (CT2, INT8/FP16) |
 | [`examples/vllm-h100x1-qwen3.8-27b`](examples/vllm-h100x1-qwen3.8-27b) | vLLM (stock pip wheel) | H100 80GB ×1 (Hopper sm_90) / CUDA 13.4 | Qwen3.8 27B (FP8) |

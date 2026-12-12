@@ -109,6 +109,7 @@ The engines differ enough that each procedure lives with its example:
 - [vLLM ×8 Vision — Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp/README.md#runtime-virtualenv)
 - [vLLM (stock wheel) — Installing the engine](../examples/vllm-h100x1-qwen3.8-27b/README.md#install-the-engine-stock-wheel)
 - [vLLM (nightly wheel) — Runtime and model](../examples/vllm-rtx3090x2-qwen4-35b-a3b/README.md#install)
+- [Speaches — Building the runtime](../examples/speaches-rtx3090-whisper-large-v3-turbo/README.md#building-the-runtime)
 
 Two rules apply to both, and account for most of the failures at this step:
 
@@ -129,6 +130,8 @@ The store is not writable by your account, hence `sudo`; `env "PATH=$PATH"` keep
 ```sh
 sudo -u llm-serv ls -l /opt/llm-serv/models/<org>/<repo>/
 ```
+
+Speaches is the exception to the `--local-dir` layout: it reads the Hugging Face cache directly, so its example downloads into `/opt/llm-serv/models/hf` with `HF_HOME` set. The verification is the same: make sure `llm-serv` can read the weights.
 
 ## 7. Environment file
 
@@ -188,6 +191,10 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 ```
 
 The model should report itself under its served name rather than its on-disk path.
+
+For the audio example, replace the chat request with an upload to
+`/v1/audio/transcriptions`; the exact form fields are in that example's
+README.
 
 Finally, confirm it will come back on its own after a reboot:
 

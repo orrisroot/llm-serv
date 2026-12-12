@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Instance identity, derived from where this script is installed:
+# /opt/llm-serv/<instance>/run
+INSTANCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+INSTANCE="$(basename -- "${INSTANCE_DIR}")"
+
+export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
+export VIRTUAL_ENV="${INSTANCE_DIR}/.venv"
+export PATH="${CUDA_HOME}/bin:${VIRTUAL_ENV}/bin:${PATH}"
+
+# CTranslate2 4.5 links against CUDA 12 cuBLAS/cuDNN. The venv carries the
+# matching nvidia-*-cu12 wheels, so put those lib directories ahead of the
+# host toolkit; the host itself only needs a driver new enough for the card.
+LD_LIBRARY_PATH="${CUDA_HOME}/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+for libdir in "${VIRTUAL_ENV}"/lib/python*/site-packages/nvidia/*/lib; do
+  [[ -d "${libdir}" ]] && LD_LIBRARY_PATH="${libdir}:${LD_LIBRARY_PATH}"
+done
+export LD_LIBRARY_PATH
+
+# Load environment configuration file if present
+ENV_FILE="/etc/llm-serv/${INSTANCE}.env"
+if [[ -f "${ENV_FILE}" ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "${ENV_FILE}"
+  set +a
+fi
+
+# API key: accept the documented SPEACHES_API_KEY, or API_KEY directly.
+if [[ -n "${SPEACHES_API_KEY:-}" ]]; then
+  export API_KEY="${SPEACHES_API_KEY}"
+fi
+if [[ -z "${API_KEY:-}" ]]; then
+  echo "Error: SPEACHES_API_KEY is not set." >&2
+  exit 1
+fi
+
+# Server and model configuration
+UVICORN_BIN="${VIRTUAL_ENV}/bin/uvicorn"
+MODEL_ROOT="${LLM_MODEL_ROOT:-/opt/llm-serv/models}"
+export HF_HOME="${HF_HOME:-${MODEL_ROOT}/hf}"
+MODEL_ID="deepdml/faster-whisper-large-v3-turbo-ct2"
+
+# GPU and Whisper runtime
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
+export WHISPER__INFERENCE_DEVICE="${LLM_WHISPER_DEVICE:-cuda}"
+export WHISPER__DEVICE_INDEX="${LLM_WHISPER_DEVICE_INDEX:-0}"
+export WHISPER__COMPUTE_TYPE="${LLM_WHISPER_COMPUTE_TYPE:-int8_float16}"
+export WHISPER__NUM_WORKERS="${LLM_WHISPER_NUM_WORKERS:-1}"
+
+# Keep the model resident; the default TTL unloads it after five idle minutes.
+export STT_MODEL_TTL="${LLM_STT_MODEL_TTL:--1}"
+
+# Headless API service: no Gradio UI and no telemetry.
+export ENABLE_UI="${LLM_ENABLE_UI:-false}"
+export LOG_LEVEL="${LLM_LOG_LEVEL:-info}"
+export DO_NOT_TRACK=1
+export GRADIO_ANALYTICS_ENABLED=False
+export HF_HUB_DISABLE_TELEMETRY=1
+export PYANNOTE_METRICS_ENABLED=0
+
+# Listen address; both may be overridden from the env file.
+HOST="${LLM_SERV_HOST:-0.0.0.0}"
+PORT="${LLM_SERV_PORT:-8001}"
+export UVICORN_HOST="${HOST}"
+export UVICORN_PORT="${PORT}"
+
+if [[ ! -x "${UVICORN_BIN}" ]]; then
+  echo "Error: Speaches runtime not found at ${UVICORN_BIN}." >&2
+  echo "Build the virtualenv at ${VIRTUAL_ENV} first; see README.md." >&2
+  exit 1
+fi
+
+CACHE_DIR="${HF_HOME}/hub/models--${MODEL_ID//\//--}"
+if [[ ! -d "${CACHE_DIR}" ]]; then
+  echo "Warning: ${MODEL_ID} is not present under ${HF_HOME}/hub." >&2
+  echo "Download it before the first request; see README.md." >&2
+fi
+
+# The /v1/realtime static console is resolved relative to the working
+# directory. It is copied next to this script during installation.
+cd "${INSTANCE_DIR}"
+
+exec "${UVICORN_BIN}" --factory speaches.main:create_app \
+  --host "${HOST}" \
+  --port "${PORT}"
