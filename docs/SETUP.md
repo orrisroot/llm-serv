@@ -110,6 +110,7 @@ The engines differ enough that each procedure lives with its example:
 - [vLLM (stock wheel) — Installing the engine](../examples/vllm-h100x1-qwen3.8-27b/README.md#install-the-engine-stock-wheel)
 - [vLLM (nightly wheel) — Runtime and model](../examples/vllm-rtx3090x2-qwen4-35b-a3b/README.md#install)
 - [Speaches — Building the runtime](../examples/speaches-rtx3090-whisper-large-v3-turbo/README.md#building-the-runtime)
+- [vLLM-Omni — Building the runtime](../examples/vllm-omni-rtx3090-qwen3-tts/README.md#building-the-runtime)
 
 Two rules apply to both, and account for most of the failures at this step:
 

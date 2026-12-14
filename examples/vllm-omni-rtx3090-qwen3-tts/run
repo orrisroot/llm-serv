@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Instance identity, derived from where this script is installed:
+# /opt/llm-serv/<instance>/run
+INSTANCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+INSTANCE="$(basename -- "${INSTANCE_DIR}")"
+
+export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
+export VIRTUAL_ENV="${INSTANCE_DIR}/.venv"
+export PATH="${CUDA_HOME}/bin:${VIRTUAL_ENV}/bin:${PATH}"
+export LD_LIBRARY_PATH="${CUDA_HOME}/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+
+# Load environment configuration file if present
+ENV_FILE="/etc/llm-serv/${INSTANCE}.env"
+if [[ -f "${ENV_FILE}" ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "${ENV_FILE}"
+  set +a
+fi
+
+# vLLM reads its API key from the environment, so it stays out of ps output.
+if [[ -z "${VLLM_API_KEY:-}" ]]; then
+  echo "Error: VLLM_API_KEY is not set." >&2
+  exit 1
+fi
+
+# Server and model configuration
+VLLM_BIN="${VIRTUAL_ENV}/bin/vllm"
+MODEL_ROOT="${LLM_MODEL_ROOT:-/opt/llm-serv/models}"
+export HF_HOME="${HF_HOME:-${MODEL_ROOT}/hf}"
+MODEL_PATH="${LLM_MODEL_PATH:-Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice}"
+MODEL_ALIAS="${LLM_SERVED_MODEL_NAME:-qwen3-tts}"
+
+# GPU and listen address
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
+HOST="${LLM_SERV_HOST:-0.0.0.0}"
+PORT="${LLM_SERV_PORT:-8002}"
+
+# The two-stage Qwen3-TTS pipeline fits a single 24GB card. Eager mode avoids
+# reserving CUDA-graph memory on both stages; drop an entry to capture graphs.
+if [[ -n "${LLM_STAGE_OVERRIDES:-}" ]]; then
+  STAGE_OVERRIDES="${LLM_STAGE_OVERRIDES}"
+else
+  STAGE_OVERRIDES='{"0":{"enforce_eager":true},"1":{"enforce_eager":true}}'
+fi
+
+if [[ ! -x "${VLLM_BIN}" ]]; then
+  echo "Error: vLLM is not installed at ${VLLM_BIN}." >&2
+  echo "Build the runtime virtualenv at ${VIRTUAL_ENV} first; see README.md." >&2
+  exit 1
+fi
+if [[ ! -f "${MODEL_ROOT}/${MODEL_PATH}/config.json" ]]; then
+  echo "Error: model not found in ${MODEL_ROOT}/${MODEL_PATH}" >&2
+  exit 1
+fi
+
+exec "${VLLM_BIN}" serve "${MODEL_ROOT}/${MODEL_PATH}" \
+  --served-model-name "${MODEL_ALIAS}" \
+  --omni \
+  --trust-remote-code \
+  --stage-overrides "${STAGE_OVERRIDES}" \
+  --host "${HOST}" \
+  --port "${PORT}"

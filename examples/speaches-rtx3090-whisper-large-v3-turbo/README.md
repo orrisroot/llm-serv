@@ -3,13 +3,12 @@
 Serves OpenAI-compatible speech-to-text on a single RTX 3090 through
 [Speaches](https://github.com/speaches-ai/speaches) (faster-whisper /
 CTranslate2) with `deepdml/faster-whisper-large-v3-turbo-ct2`. This is a
-standalone STT instance; it is independent of the LLM instances and listens on
-its own port.
+standalone STT instance; it listens on its own port.
 
 Whisper large-v3-turbo is the 809M-parameter distilled variant of large-v3:
 99 languages including Japanese, MIT-licensed, and roughly twice as fast as
 large-v3 at comparable accuracy. At INT8 on the 3090 the model occupies only a
-few GB of VRAM, so it can share the host with other services.
+few GB of VRAM.
 
 ## Target environment
 
@@ -39,8 +38,7 @@ actually uses:
 The STT path is faster-whisper on CTranslate2, not vLLM and not a PyTorch
 Whisper model. The venv still installs PyTorch for Speaches' optional
 diarization stack, but transcription does not load it. The actual STT runtime
-stays small, the model load is fast, and the VRAM footprint is low enough to
-run beside the existing LLM services.
+stays small, the model load is fast, and the VRAM footprint is low.
 
 ### large-v3-turbo is the right size for one 3090
 
@@ -292,7 +290,7 @@ warm request is well under real time. For a rough measurement, run a known
 | Flag / env | Default | Rationale |
 | --- | --- | --- |
 | `SPEACHES_API_KEY` → `API_KEY` | — | `run` maps the user-facing name to Speaches' config field and exits if unset. `/health`, `/docs` and `/openapi.json` stay public |
-| `LLM_SERV_HOST` / `LLM_SERV_PORT` | `0.0.0.0:8001` | Keeps STT off the LLM's port 8000. Set `127.0.0.1` when a reverse proxy fronts it |
+| `LLM_SERV_HOST` / `LLM_SERV_PORT` | `0.0.0.0:8001` | Uses 8001 to avoid the default 8000. Set `127.0.0.1` when a reverse proxy fronts it |
 | `CUDA_VISIBLE_DEVICES` | `0` | Pins the 3090 when the host has more than one GPU |
 | `LLM_WHISPER_DEVICE` → `WHISPER__INFERENCE_DEVICE` | `cuda` | CTranslate2 runs on the GPU |
 | `LLM_WHISPER_COMPUTE_TYPE` → `WHISPER__COMPUTE_TYPE` | `int8_float16` | Fastest practical path on Ampere and the smallest footprint; use `float16` if accuracy matters more than VRAM |
@@ -347,9 +345,8 @@ Use a LiteLLM release from after November 2026: earlier builds ignored
 - **Port and authentication.** The service binds `0.0.0.0:8001` by default.
   Set `LLM_SERV_HOST=127.0.0.1` to keep it on loopback, or `LLM_SERV_PORT=` to
   move it.
-- **GPU sharing.** At ~2-3GB the service can share the 3090 with another small
-  service, but check `nvidia-smi` after the first request. The 3090 is not
-  partitioned; a large LLM on the same card will compete for VRAM.
+- **Memory.** The service uses about 2-3GB of VRAM. Check `nvidia-smi` after
+  the first request to confirm the expected footprint.
 - **Private /tmp.** The shared template sets `PrivateTmp=true`; temporary
   upload and decode files stay inside the service's private `/tmp`.
 - **No model download at startup.** This is deliberate: a missing or gated
