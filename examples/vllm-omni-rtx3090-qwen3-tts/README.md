@@ -256,13 +256,17 @@ vLLM-Omni is an OpenAI-compatible upstream, so LiteLLM can expose it as an
 model_list:
   - model_name: qwen3-tts
     litellm_params:
-      model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+      model: qwen3-tts
       custom_llm_provider: openai
       api_base: http://127.0.0.1:8002/v1
       api_key: os.environ/VLLM_API_KEY
     model_info:
       mode: audio_speech
 ```
+
+The upstream `model` must be the served name (`qwen3-tts`), not the Hugging
+Face repository ID; vLLM-Omni rejects any model name other than the one passed
+to `--served-model-name`.
 
 Call it through LiteLLM:
 
