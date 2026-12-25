@@ -38,12 +38,16 @@ export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 HOST="${LLM_SERV_HOST:-0.0.0.0}"
 PORT="${LLM_SERV_PORT:-8002}"
 
-# The two-stage Qwen3-TTS pipeline fits a single 24GB card. Eager mode avoids
-# reserving CUDA-graph memory on both stages; drop an entry to capture graphs.
+# CUDA graphs on both stages. The talker replays its captured decode step, and
+# the codec keeps its inner Code2Wav graph. Capture also turns on torch.compile
+# and the JIT kernel warmup, so it all happens at startup: the talker compiles
+# for about 40s, kernels warm for about 43s, then graphs are captured.
+# To run eager (only while debugging a capture failure), set
+# LLM_STAGE_OVERRIDES to an enforce_eager override in the env file.
 if [[ -n "${LLM_STAGE_OVERRIDES:-}" ]]; then
   STAGE_OVERRIDES="${LLM_STAGE_OVERRIDES}"
 else
-  STAGE_OVERRIDES='{"0":{"enforce_eager":true},"1":{"enforce_eager":true}}'
+  STAGE_OVERRIDES='{"0":{"enforce_eager":false},"1":{"enforce_eager":false}}'
 fi
 
 if [[ ! -x "${VLLM_BIN}" ]]; then

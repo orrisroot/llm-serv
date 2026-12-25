@@ -20,7 +20,7 @@ pipeline, which fits on a 24GB card and exposes the standard
 | Engine | vLLM `0.34.0` + vLLM-Omni `0.34.0` (prebuilt wheels) |
 | Runtime | Python 3.12 venv at `<instance>/.venv`, built with `uv` |
 | Model | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (`0c0e3051`, ~4.5GB on disk) |
-| VRAM | ~8GB |
+| VRAM | ~8GB, plus ~0.35GB of CUDA-graph memory |
 | Disk | ~20GB for the venv plus ~4.5GB for the model |
 | Listen address | `0.0.0.0:8002` (API key required) |
 
@@ -63,6 +63,12 @@ needs to expose it as an `audio_speech` model.
 The bundled `qwen3_tts.yaml` deploy config runs the talker and codec as two
 stages on one GPU, each requesting 30% of the card. On a 24GB 3090 the two
 stages and the codec overhead fit comfortably.
+
+Both stages replay captured CUDA graphs. The talker's decode step is captured
+as full and piecewise graphs, and the codec keeps its own Code2Wav graph rather
+than running the decoder convolutions eagerly on every chunk. This is the
+engine's default and the fast path for this model; `run` passes the same
+setting explicitly so a host-level env file cannot quietly fall back to eager.
 
 ## Prerequisites
 
@@ -170,8 +176,10 @@ sudoedit /etc/llm-serv/qwen3-tts.env   # replace the placeholder with the real k
 ```
 
 The deployed env file normally differs from `env.example` only in
-`VLLM_API_KEY`; host/port, GPU, model path and stage overrides are `run`
-defaults.
+`VLLM_API_KEY`; host/port, GPU, model path and stage overrides come from `run`.
+Leave graph capture alone unless you are debugging a capture failure; the
+override only exists to force eager temporarily, and eager is not the
+configured default.
 
 ### Start
 
@@ -179,15 +187,16 @@ defaults.
 sudo systemctl enable --now llm-serv@qwen3-tts
 ```
 
-The first start loads the talker and codec, warms the pipeline and captures any
-graphs that were not disabled. It took about six minutes to `/health` on the
-reference 3090; there is no start timeout:
+The first start loads the talker and codec, compiles the talker, warms the JIT
+kernels and captures CUDA graphs. It took about seven minutes to `/health` on
+the reference 3090; there is no start timeout:
 
 ```sh
 sudo tail -f /var/log/llm-serv/qwen3-tts-stderr.log
 ```
 
-Wait for the listen line, then check `/health`.
+Wait for the listen line, then check `/health`. The compile and JIT caches are
+written under the service's `$HOME` (the unit's `StateDirectory`).
 
 ## Verification
 
@@ -221,19 +230,26 @@ curl -sS http://127.0.0.1:8002/v1/audio/speech \
 file /tmp/qwen3-tts-ja.wav
 ```
 
-The first TTS request on a cold compile cache took about 50s on the reference
-3090. With the cache warm it took about 5.5s for 3s of Japanese audio
-(RTF ~1.8). The compile cache lives under the service's `$HOME` and is reused
-on later starts.
+Measured on the reference 3090, warm cache, median of five requests per text:
 
-Measured on the reference host:
+| Workload | Wall | Audio | RTF |
+| --- | --- | --- | --- |
+| Short Japanese (1 sentence) | 0.22s | 1.0s | 0.21 |
+| Medium Japanese (2 sentences) | 0.59s | 3.7s | 0.16 |
+| Long Japanese (5 sentences) | 2.19s | 14.8s | 0.15 |
 
-| Workload | Measured |
+Throughput is steady at about 0.012s per 83ms codec frame once the request is in
+flight, so RTF stays near 0.15 and the absolute time grows with the text. Short
+inputs sit higher because fixed per-request overhead dominates.
+
+| Startup / first request | Measured |
 | --- | --- |
-| Startup to `/health` | ~370s |
-| First TTS request, cold cache | ~50s |
-| Warm TTS, 3s Japanese | ~5.5s |
-| First request after a warm restart | ~5.3s |
+| Startup to `/health` | ~411s |
+| First TTS request after that start | ~2.2s |
+
+Startup is dominated by the talker's torch.compile (39s), the JIT kernel warmup
+(43s) and graph capture; the model itself loads in about 10s. Doing that work at
+start keeps the first request as fast as any other.
 
 ### Voice and language fields
 
@@ -306,7 +322,7 @@ Use a LiteLLM release from after November 2026: earlier builds ignored
 | `CUDA_VISIBLE_DEVICES` | `0` | Pins the 3090 when the host has more than one GPU |
 | `LLM_MODEL_PATH` | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` | Path below `/opt/llm-serv/models`; the model is loaded locally, not from the network |
 | `LLM_SERVED_MODEL_NAME` | `qwen3-tts` | Decouples the API name from the on-disk path |
-| `LLM_STAGE_OVERRIDES` | both stages `enforce_eager` | Avoids reserving CUDA-graph memory on the 24GB card; remove an entry to capture graphs and measure |
+| `LLM_STAGE_OVERRIDES` | both stages `enforce_eager: false` | Keeps CUDA graphs, torch.compile and the JIT kernel warmup on both stages; graphs are where the per-frame cost is won. Only override it to run eager while debugging |
 | `--omni` | on | Selects the vLLM-Omni pipeline; stock `vllm serve` does not load the two-stage deploy config |
 | `--trust-remote-code` | on | Qwen3-TTS ships its model code in the checkpoint |
 | `HF_HOME` | `/opt/llm-serv/models/hf` | Shared Hugging Face cache for metadata and any remote-code dependencies |
@@ -320,10 +336,16 @@ Use a LiteLLM release from after November 2026: earlier builds ignored
 - **One checkpoint per process.** CustomVoice, VoiceDesign and Base are
   separate checkpoints. To add voice cloning, download the Base checkpoint and
   start a second instance (or change `LLM_MODEL_PATH` and restart).
-- **Memory.** The service uses about 8GB of VRAM. Check `nvidia-smi` after the
-  first request to confirm the expected footprint.
-- **First start.** Model load and warmup take several minutes. There is no
-  start timeout; follow the stderr log until the listen line appears.
+- **Memory.** The service uses about 8GB of VRAM, of which 0.35GB is CUDA-graph
+  memory. Check `nvidia-smi` after the first request to confirm the expected
+  footprint.
+- **First start.** Model load, compile, kernel warmup and graph capture take
+  several minutes. There is no start timeout; follow the stderr log until the
+  listen line appears.
+- **Throughput.** Expect about 0.012s of wall time per 83ms codec frame. If the
+  stderr log says `Enforce eager set, disabling torch.compile, CUDAGraphs, and
+  JIT kernel warmup`, an `enforce_eager` override reached the env file and the
+  default is not in effect.
 - **Model updates.** Download the new revision alongside the old one, change
   `LLM_MODEL_PATH` in `run` or the env file, and restart. Keep the previous
   directory until the new one is confirmed.
