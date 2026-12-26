@@ -14,7 +14,7 @@ Commands that change the system are shown with `sudo`; everything else runs as y
 | NVIDIA driver, GPUs visible | `nvidia-smi` |
 | git | `git --version` |
 
-Most examples build their engine from source — llama.cpp and the vLLM source builds compile native code, and SGLang builds a runtime — so they need the CUDA toolkit and compilers on the host itself, or on a machine with the same CUDA version, from which only the build output is copied over. Some examples install a prebuilt vLLM wheel (one from PyPI, one from the nightly index); those need only the runtime dependencies their README lists. Which version, and which extra tools, depends on the example; see the table in [step 4](#4-pick-an-example).
+Most examples build their engine from source — the vLLM source builds compile native code — so they need the CUDA toolkit and compilers on the host itself, or on a machine with the same CUDA version, from which only the build output is copied over. Some examples install a prebuilt vLLM wheel (one from PyPI, one from the nightly index); those need only the runtime dependencies their README lists. Which version, and which extra tools, depends on the example; see the table in [step 4](#4-pick-an-example).
 
 `uv` is not assumed to be present. Install it for your own account — every example uses it to fetch models, and some to build the engine:
 
@@ -79,16 +79,16 @@ Everything above is engine-independent; adding a second engine later reuses all 
 
 Everything from here depends on which example you deploy.
 
-| | [llama.cpp](../examples/llama-v100-qwen3.8-27b) | [vLLM](../examples/vllm-v100x2-qwen3.8-27b) | [SGLang](../examples/sglang-v100x2-qwen3.8-27b) | [vLLM ×8 (0731)](../examples/vllm-l40sx8-deepseek-v4-flash-0731) | [vLLM ×8 Vision](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp) | [vLLM H100 ×1](../examples/vllm-h100x1-qwen3.8-27b) |
-| --- | --- | --- | --- | --- | --- | --- |
-| Hardware | V100 32GB ×2 / ×3 (sm_70) | V100 32GB ×2 (sm_70) | V100 32GB ×2 (sm_70) | L40S ×8 (sm_89) | L40S ×8 (sm_89) | H100 80GB ×1 (sm_90) |
-| CUDA | 12.8 | 12.8 | 12.8 | 13.2 | 13.2 | 13.4 |
-| Extra build tools | cmake, gcc | uv, gcc, rust, protoc, perl | rust, protoc, uv | rust, gh, Python 3.12 | rust, gh, patch, Python 3.12 | uv (pip wheel, no build) |
-| Engine artifact | one static binary in `bin/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` built from source | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` |
-| Model | `unsloth/Qwen3.8-27B-GGUF` | `Qwen/Qwen3.8-27B-FP8` | `Qwen/Qwen3.8-27B-FP8` | `deepseek-ai/DeepSeek-V4-Flash-0731` | `deepseek-ai/DeepSeek-V4-Flash-Vision-Exp` | `Qwen/Qwen3.8-27B-FP8` |
-| API key variable | `LLAMA_API_KEY` | `VLLM_API_KEY` | `SGLANG_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` |
-| Served model name | `qwen3.8-27b` | `qwen3.8-27b` | `qwen3.8-27b` | `deepseek-v4-flash-0731` | `deepseek-v4-flash-vision-exp` | `qwen3.8-27b` |
-| Instance name below | `llama` | `vllm1cat` | `sglang` | `vllm` | `vllm` | `vllm` |
+| | [vLLM](../examples/vllm-v100x2-qwen3.8-27b) | [vLLM ×8 (0731)](../examples/vllm-l40sx8-deepseek-v4-flash-0731) | [vLLM ×8 Vision](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp) | [vLLM H100 ×1](../examples/vllm-h100x1-qwen3.8-27b) |
+| --- | --- | --- | --- | --- |
+| Hardware | V100 32GB ×2 (sm_70) | L40S ×8 (sm_89) | L40S ×8 (sm_89) | H100 80GB ×1 (sm_90) |
+| CUDA | 12.8 | 13.2 | 13.2 | 13.4 |
+| Extra build tools | uv, gcc, rust, protoc, perl | rust, gh, Python 3.12 | rust, gh, patch, Python 3.12 | uv (pip wheel, no build) |
+| Engine artifact | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` |
+| Model | `Qwen/Qwen3.8-27B-FP8` | `deepseek-ai/DeepSeek-V4-Flash-0731` | `deepseek-ai/DeepSeek-V4-Flash-Vision-Exp` | `Qwen/Qwen3.8-27B-FP8` |
+| API key variable | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` |
+| Served model name | `qwen3.8-27b` | `deepseek-v4-flash-0731` | `deepseek-v4-flash-vision-exp` | `qwen3.8-27b` |
+| Instance name below | `vllm1cat` | `vllm` | `vllm` | `vllm` |
 
 The remaining steps write `<instance>` and `<example>` where the values from that table go. Create the instance directory:
 
@@ -96,15 +96,13 @@ The remaining steps write `<instance>` and `<example>` where the values from tha
 sudo install -d -m 0755 -o root -g root /opt/llm-serv/<instance>
 ```
 
-An example may call for a subdirectory as well — `bin/` for llama.cpp — which its README covers.
+An example may call for a subdirectory as well, which its README covers.
 
 ## 5. Install the engine
 
 The engines differ enough that each procedure lives with its example:
 
-- [llama.cpp — Building the engine](../examples/llama-v100-qwen3.8-27b/README.md#building-the-engine)
 - [vLLM — Building the engine](../examples/vllm-v100x2-qwen3.8-27b/README.md#building-the-engine) and [Runtime virtualenv](../examples/vllm-v100x2-qwen3.8-27b/README.md#runtime-virtualenv)
-- [SGLang — Building the engine](../examples/sglang-v100x2-qwen3.8-27b/README.md#building-the-engine)
 - [vLLM ×8 (0731) — Building the engine](../examples/vllm-l40sx8-deepseek-v4-flash-0731/README.md#building-the-engine) and [Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4-flash-0731/README.md#runtime-virtualenv)
 - [vLLM ×8 Vision — Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp/README.md#runtime-virtualenv)
 - [vLLM (stock wheel) — Installing the engine](../examples/vllm-h100x1-qwen3.8-27b/README.md#install-the-engine-stock-wheel)
@@ -119,7 +117,7 @@ Two rules apply to both, and account for most of the failures at this step:
 
 ## 6. Models
 
-The same shape for both: fetch into the shared store under the upstream org and repository name. The store is root-owned and the service account only needs to read it, so nothing is handed over. The example README gives the exact repository and, for llama.cpp, which files to pick out of it.
+The same shape for both: fetch into the shared store under the upstream org and repository name. The store is root-owned and the service account only needs to read it, so nothing is handed over. The example README gives the exact repository and which files to pick out of it.
 
 ```sh
 sudo env "PATH=$PATH" uvx hf download <org>/<repo> \
@@ -143,7 +141,7 @@ sudo install -o root -g llm-serv -m 0640 \
 sudoedit /etc/llm-serv/<instance>.env
 ```
 
-Replace the placeholder with the real key. The variable is named for the engine — `LLAMA_API_KEY`, `VLLM_API_KEY`, `SGLANG_API_KEY` — and `run` validates it at startup, so the server is never exposed unauthenticated by accident. `run` hands it to the engine via the environment, except for sglang, which has no environment fallback for the key and receives it as `--api-key` (see that example's README for the caveat).
+Replace the placeholder with the real key. The variable is named for the engine (`VLLM_API_KEY` for the vLLM examples below) and `run` validates it at startup, so the server is never exposed unauthenticated by accident.
 
 The same file accepts `LLM_SERV_HOST` and `LLM_SERV_PORT`. Every example defaults to `0.0.0.0:8000`, so running more than one of them on a host means moving one of them.
 
@@ -183,10 +181,10 @@ source <(sudo cat /etc/llm-serv/<instance>.env)
 curl -sf http://127.0.0.1:8000/health
 
 curl -s http://127.0.0.1:8000/v1/models \
-  -H "Authorization: Bearer ${LLAMA_API_KEY}"
+  -H "Authorization: Bearer ${VLLM_API_KEY}"
 
 curl -s http://127.0.0.1:8000/v1/chat/completions \
-  -H "Authorization: Bearer ${LLAMA_API_KEY}" \
+  -H "Authorization: Bearer ${VLLM_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"model":"qwen3.8-27b","messages":[{"role":"user","content":"Say hello."}]}'
 ```
@@ -246,7 +244,7 @@ Read the exit status from `systemctl status llm-serv@<instance>`. systemd's own 
 | Permission denied on a model or the engine | Files owned by root without group read | `sudo chown -R root:llm-serv` the offending path |
 | `bad interpreter: Permission denied` | The virtualenv links to an interpreter `llm-serv` cannot reach | `readlink -f <venv>/bin/python3`; reinstall it somewhere readable (step 5) |
 | `start request repeated too quickly` | 3 failures within 300s tripped the rate limit | Fix the cause, then `sudo systemctl reset-failed llm-serv@<instance>` |
-| CUDA out of memory during load | Context or memory share too large for the cards | llama.cpp: lower `LLM_TOTAL_CTX` (`-c`) or retune `LLM_TENSOR_SPLIT` (`-ts`). vLLM: lower `LLM_GPU_MEMORY_UTILIZATION` or `LLM_MAX_MODEL_LEN` |
+| CUDA out of memory during load | Context or memory share too large for the cards | vLLM: lower `LLM_GPU_MEMORY_UTILIZATION` or `LLM_MAX_MODEL_LEN`; other engines: lower the context or memory settings in their config |
 | Startup appears to hang | Large models take minutes to load, and there is no start timeout | Watch `<instance>-stderr.log` until the listen line appears |
 | `Address already in use` | Another instance holds the port | Set `LLM_SERV_PORT=` in `/etc/llm-serv/<instance>.env` |
 

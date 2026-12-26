@@ -21,10 +21,6 @@ etc/                                    ← Installed to the host as-is
   logrotate.d/llm-serv                    Log rotation policy
   tmpfiles.d/llm-serv.conf                Creates /var/log/llm-serv at boot
 examples/                               ← Reference configurations, meant to be copied
-  llama-v100-qwen3.8-27b/
-    README.md                             Assumptions, benchmarks, and rationale
-    run                                   Launch script
-    env.example                           Environment file template
   vllm-l40sx8-deepseek-v4-flash-0731/
     README.md                             Assumptions and rationale for this setup
     run                                   Launch script
@@ -35,10 +31,6 @@ examples/                               ← Reference configurations, meant to b
     env.example                           Environment file template
     patches/                              Patch applied to the vLLM wheel at install
   vllm-v100x2-qwen3.8-27b/
-    README.md                             Assumptions, benchmarks, and rationale
-    run                                   Launch script
-    env.example                           Environment file template
-  sglang-v100x2-qwen3.8-27b/
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
     env.example                           Environment file template
@@ -62,12 +54,6 @@ examples/                               ← Reference configurations, meant to b
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
     env.example                           Environment file template
-  strata-v100x3-qwen3.8-flash-next/
-    README.md                             Assumptions, benchmarks, and rationale
-    run                                   Launch script
-    env.example                           Environment file template
-    bench.py                              Prompt / decode speed probe
-    stress.py                             Concurrent-throughput probe
   sfnx-v100x3-qwen3.8-flash-next/
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
@@ -249,12 +235,9 @@ The journal only records service start/stop events; inference server output is n
 
 | Directory | Engine | Hardware | Model |
 | --- | --- | --- | --- |
-| [`examples/llama-v100-qwen3.8-27b`](examples/llama-v100-qwen3.8-27b) | llama.cpp (FORCE_MMQ build) | Tesla V100 32GB ×2 / ×3 / CUDA 12.8 | Qwen3.8 27B (GGUF, UD-Q8_K_XL, multimodal) |
 | [`examples/vllm-l40sx8-deepseek-v4-flash-0731`](examples/vllm-l40sx8-deepseek-v4-flash-0731) | vLLM (`vllm-deepseek-v4-sm89` fork) | L40S ×8 / CUDA 13.2 | DeepSeek V4 Flash 0731 |
 | [`examples/vllm-l40sx8-deepseek-v4-flash-vision-exp`](examples/vllm-l40sx8-deepseek-v4-flash-vision-exp) | vLLM (`vllm-deepseek-v4-sm89` fork, vision7) | L40S ×8 / CUDA 13.2 | DeepSeek V4 Flash Vision Exp |
 | [`examples/vllm-v100x2-qwen3.8-27b`](examples/vllm-v100x2-qwen3.8-27b) | vLLM (`1Cat-vLLM` fork) | V100 32GB ×2 / CUDA 12.8 | Qwen3.8 27B (FP8) |
-| [`examples/sglang-v100x2-qwen3.8-27b`](examples/sglang-v100x2-qwen3.8-27b) | SGLang (`sglang-V100` fork) | V100 32GB ×2 / CUDA 12.8 | Qwen3.8 27B (FP8) |
-| [`examples/strata-v100x3-qwen3.8-flash-next`](examples/strata-v100x3-qwen3.8-flash-next) | Strata (CUDA 12 engine, layer split) | V100 32GB ×3 / driver 580 | Qwen3.8-Flash-Next (IQ3_S MoE) |
 | [`examples/sfnx-v100x3-qwen3.8-flash-next`](examples/sfnx-v100x3-qwen3.8-flash-next) | sFNX (every-layer split) | V100 32GB ×3 / CUDA 12.9 | Qwen3.8-Flash-Next (UD-Q4_K_XL) |
 | [`examples/sfnx-v100x3-mistral-5-nano`](examples/sfnx-v100x3-mistral-5-nano) | sFNX (every-layer split) | V100 32GB ×3 / CUDA 12.9 | Mistral 5 Nano (NemoChonk 95B A7B, UD-Q4_K_XL) |
 | [`examples/vllm-rtx3090x2-qwen3.8-27b`](examples/vllm-rtx3090x2-qwen3.8-27b) | vLLM (`vllm-backport` fork) | RTX 3090 ×2 (Ampere) / CUDA 13.x | Qwen3.8 27B (AWQ W4A16, Marlin W4A16) |
