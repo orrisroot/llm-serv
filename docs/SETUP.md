@@ -79,16 +79,16 @@ Everything above is engine-independent; adding a second engine later reuses all 
 
 Everything from here depends on which example you deploy.
 
-| | [vLLM](../examples/vllm-v100x2-qwen3.8-27b) | [vLLM ×8 (0731)](../examples/vllm-l40sx8-deepseek-v4-flash-0731) | [vLLM ×8 Vision](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp) | [vLLM H100 ×1](../examples/vllm-h100x1-qwen3.8-27b) |
-| --- | --- | --- | --- | --- |
-| Hardware | V100 32GB ×2 (sm_70) | L40S ×8 (sm_89) | L40S ×8 (sm_89) | H100 80GB ×1 (sm_90) |
-| CUDA | 12.8 | 13.2 | 13.2 | 13.4 |
-| Extra build tools | uv, gcc, rust, protoc, perl | rust, gh, Python 3.12 | rust, gh, patch, Python 3.12 | uv (pip wheel, no build) |
-| Engine artifact | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` |
-| Model | `Qwen/Qwen3.8-27B-FP8` | `deepseek-ai/DeepSeek-V4-Flash-0731` | `deepseek-ai/DeepSeek-V4-Flash-Vision-Exp` | `Qwen/Qwen3.8-27B-FP8` |
-| API key variable | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` |
-| Served model name | `qwen3.8-27b` | `deepseek-v4-flash-0731` | `deepseek-v4-flash-vision-exp` | `qwen3.8-27b` |
-| Instance name below | `vllm1cat` | `vllm` | `vllm` | `vllm` |
+| | [vLLM](../examples/vllm-v100x2-qwen3.8-27b) | [vLLM ×8 (0731)](../examples/vllm-l40sx8-deepseek-v4-flash-0731) | [vLLM ×8 Vision](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp) | [vLLM ×8 V4.1](../examples/vllm-l40sx8-deepseek-v4.1-flash-1214) | [vLLM H100 ×1](../examples/vllm-h100x1-qwen3.8-27b) |
+| --- | --- | --- | --- | --- | --- |
+| Hardware | V100 32GB ×2 (sm_70) | L40S ×8 (sm_89) | L40S ×8 (sm_89) | L40S ×8 (sm_89) | H100 80GB ×1 (sm_90) |
+| CUDA | 12.8 | 13.2 | 13.2 | 13.0 (JIT) | 13.4 |
+| Extra build tools | uv, gcc, rust, protoc, perl | rust, gh, Python 3.12 | rust, gh, patch, Python 3.12 | rust, gh, Python 3.12 | uv (pip wheel, no build) |
+| Engine artifact | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` | a virtualenv in `.venv/` |
+| Model | `Qwen/Qwen3.8-27B-FP8` | `deepseek-ai/DeepSeek-V4-Flash-0731` | `deepseek-ai/DeepSeek-V4-Flash-Vision-Exp` | `deepseek-ai/DeepSeek-V4.1-Flash-1214` | `Qwen/Qwen3.8-27B-FP8` |
+| API key variable | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` | `VLLM_API_KEY` |
+| Served model name | `qwen3.8-27b` | `deepseek-v4-flash-0731` | `deepseek-v4-flash-vision-exp` | `deepseek-v4.1-flash-1214` | `qwen3.8-27b` |
+| Instance name below | `vllm1cat` | `vllm` | `vllm` | `deepseek-v4.1-flash-1214` | `vllm` |
 
 The remaining steps write `<instance>` and `<example>` where the values from that table go. Create the instance directory:
 
@@ -105,6 +105,7 @@ The engines differ enough that each procedure lives with its example:
 - [vLLM — Building the engine](../examples/vllm-v100x2-qwen3.8-27b/README.md#building-the-engine) and [Runtime virtualenv](../examples/vllm-v100x2-qwen3.8-27b/README.md#runtime-virtualenv)
 - [vLLM ×8 (0731) — Building the engine](../examples/vllm-l40sx8-deepseek-v4-flash-0731/README.md#building-the-engine) and [Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4-flash-0731/README.md#runtime-virtualenv)
 - [vLLM ×8 Vision — Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4-flash-vision-exp/README.md#runtime-virtualenv)
+- [vLLM ×8 V4.1 — Runtime virtualenv](../examples/vllm-l40sx8-deepseek-v4.1-flash-1214/README.md#runtime-virtualenv)
 - [vLLM (stock wheel) — Installing the engine](../examples/vllm-h100x1-qwen3.8-27b/README.md#install-the-engine-stock-wheel)
 - [vLLM (nightly wheel) — Runtime and model](../examples/vllm-rtx3090x2-qwen4-35b-a3b/README.md#install)
 - [Speaches — Building the runtime](../examples/speaches-rtx3090-whisper-large-v3-turbo/README.md#building-the-runtime)

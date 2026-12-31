@@ -30,6 +30,10 @@ examples/                               ← Reference configurations, meant to b
     run                                   Launch script
     env.example                           Environment file template
     patches/                              Patch applied to the vLLM wheel at install
+  vllm-l40sx8-deepseek-v4.1-flash-1214/
+    README.md                             Assumptions and rationale for this setup
+    run                                   Launch script
+    env.example                           Environment file template
   vllm-v100x2-qwen3.8-27b/
     README.md                             Assumptions, benchmarks, and rationale
     run                                   Launch script
@@ -237,6 +241,7 @@ The journal only records service start/stop events; inference server output is n
 | --- | --- | --- | --- |
 | [`examples/vllm-l40sx8-deepseek-v4-flash-0731`](examples/vllm-l40sx8-deepseek-v4-flash-0731) | vLLM (`vllm-deepseek-v4-sm89` fork) | L40S ×8 / CUDA 13.2 | DeepSeek V4 Flash 0731 |
 | [`examples/vllm-l40sx8-deepseek-v4-flash-vision-exp`](examples/vllm-l40sx8-deepseek-v4-flash-vision-exp) | vLLM (`vllm-deepseek-v4-sm89` fork, vision7) | L40S ×8 / CUDA 13.2 | DeepSeek V4 Flash Vision Exp |
+| [`examples/vllm-l40sx8-deepseek-v4.1-flash-1214`](examples/vllm-l40sx8-deepseek-v4.1-flash-1214) | vLLM (`vllm-deepseek-v4-sm89` fork, vision14) | L40S ×8 / CUDA 13.0 | DeepSeek V4.1 Flash 1214 |
 | [`examples/vllm-v100x2-qwen3.8-27b`](examples/vllm-v100x2-qwen3.8-27b) | vLLM (`1Cat-vLLM` fork) | V100 32GB ×2 / CUDA 12.8 | Qwen3.8 27B (FP8) |
 | [`examples/sfnx-v100x3-qwen3.8-flash-next`](examples/sfnx-v100x3-qwen3.8-flash-next) | sFNX (every-layer split) | V100 32GB ×3 / CUDA 12.9 | Qwen3.8-Flash-Next (UD-Q4_K_XL) |
 | [`examples/sfnx-v100x3-mistral-5-nano`](examples/sfnx-v100x3-mistral-5-nano) | sFNX (every-layer split) | V100 32GB ×3 / CUDA 12.9 | Mistral 5 Nano (NemoChonk 95B A7B, UD-Q4_K_XL) |
